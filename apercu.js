@@ -9,7 +9,7 @@
   if (!/[?&]apercu\b/.test(location.search)) return;
   window.CONFIG.apercu = true;
 
-  var VUES = { pro1: '00000000-0000-4000-8000-000000000002', pro2: '00000000-0000-4000-8000-000000000003', admin: '00000000-0000-4000-8000-000000000001' };
+  var VUES = { coureur: '00000000-0000-4000-8000-000000000002', visiteur: '00000000-0000-4000-8000-000000000012', admin: '00000000-0000-4000-8000-000000000001' };
   var vue = (function () { try { return sessionStorage.getItem('apercu_vue') || 'admin'; } catch (e) { return 'admin'; } })();
   var uid = function (n) { return '00000000-0000-4000-8000-' + ('000000000000' + n).slice(-12); };
   var day = function (off) { var d = new Date(); d.setDate(d.getDate() + off); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
@@ -18,16 +18,16 @@
 
   /* ---------- Données d'exemple ---------- */
   var people = [
-    [1, 'admincoursesapied', '', '', 'admin'], [2, 'ines.b', 'Inès', 'Bernard', 'pro1'], [3, 'camille.t', 'Camille', 'Thomas', 'pro2'], [4, 'lea.r', 'Léa', 'Roux', 'pro1'],
-    [5, 'lucas.m', 'Lucas', 'Moreau', 'pro1'], [6, 'tom.v', 'Tom', 'Vidal', 'pro1'], [7, 'hugo.d', 'Hugo', 'Dubois', 'pro1'], [8, 'emma.p', 'Emma', 'Petit', 'pro1'], [9, 'yanis.k', 'Yanis', 'Klein', 'pro1']
+    [1, 'admincoursesapied', '', '', 'admin'], [2, 'ines.b', 'Inès', 'Bernard', 'coureur'], [3, 'camille.t', 'Camille', 'Thomas', 'coureur'], [4, 'lea.r', 'Léa', 'Roux', 'coureur'],
+    [5, 'lucas.m', 'Lucas', 'Moreau', 'coureur'], [6, 'tom.v', 'Tom', 'Vidal', 'coureur'], [7, 'hugo.d', 'Hugo', 'Dubois', 'coureur'], [8, 'emma.p', 'Emma', 'Petit', 'coureur'], [9, 'yanis.k', 'Yanis', 'Klein', 'coureur'], [12, 'nora.s', 'Nora', 'Simon', 'visiteur']
   ];
   var DB = {
     profils: people.map(function (p, i) { return { id: uid(p[0]), identifiant: p[1], prenom: p[2], nom: p[3], role: p[4], statut: 'actif', compte_test: false, mdp_temporaire: false, derniere_connexion: ago(3 + i * 7), cree_le: ago(24 * (40 - i)) }; }),
     parametres: [{ cle: 'nom_groupe', valeur: window.CONFIG.nomGroupe }, { cle: 'validation_manuelle', valeur: true }, { cle: 'inscription_sans_code', valeur: false }],
     codes_invitation: [], courses: [], resultats: [], inscriptions: [], bravos: [], commentaires: [], journal: []
   };
-  DB.profils.push({ id: uid(10), identifiant: 'jules.f', prenom: 'Jules', nom: 'Faure', role: 'pro1', statut: 'attente', compte_test: false, mdp_temporaire: false, derniere_connexion: null, cree_le: ago(20) });
-  DB.profils.push({ id: uid(11), identifiant: 'test.pro1', prenom: 'Test', nom: 'Pro1', role: 'pro1', statut: 'actif', compte_test: true, mdp_temporaire: false, derniere_connexion: ago(50), cree_le: ago(300) });
+  DB.profils.push({ id: uid(10), identifiant: 'jules.f', prenom: 'Jules', nom: 'Faure', role: 'coureur', statut: 'attente', compte_test: false, mdp_temporaire: false, derniere_connexion: null, cree_le: ago(20) });
+  DB.profils.push({ id: uid(11), identifiant: 'test.coureur', prenom: 'Test', nom: 'Coureur', role: 'coureur', statut: 'actif', compte_test: true, mdp_temporaire: false, derniere_connexion: ago(50), cree_le: ago(300) });
   var nm = {}; DB.profils.forEach(function (p) { if (p.prenom) nm[p.prenom + ' ' + p.nom.charAt(0) + '.'] = p.id; });
   var seq = { courses: 0, resultats: 0, commentaires: 0, journal: 0 };
   var C = [
@@ -46,24 +46,25 @@
   DB.resultats.push({ id: ++seq.resultats, course_id: 1, coureur_id: uid(8), nom_coureur: 'Emma P.', temps: '0:51:05', valide: false, source: 'membre', saisi_par: null, cree_le: ago(5) });
   [[6, [2, 3, 4, 5, 8]], [7, [3, 6, 7]]].forEach(function (x) { x[1].forEach(function (n) { DB.inscriptions.push({ course_id: x[0], profil_id: uid(n) }); }); });
   [2, 3, 5, 6, 7, 9].forEach(function (n) { DB.bravos.push({ course_id: 1, profil_id: uid(n) }); }); [4, 6].forEach(function (n) { DB.bravos.push({ course_id: 2, profil_id: uid(n) }); });
-  [[1, 3, 'Énorme Inès, record perso sur 10 km !', 30], [1, 2, 'Merci ! Les quais étaient parfaits ce matin.', 28], [3, 7, 'Les pavés de Lisbonne, je les sens encore 😅', 300]].forEach(function (c) { DB.commentaires.push({ id: ++seq.commentaires, course_id: c[0], profil_id: uid(c[1]), texte: c[2], cree_le: ago(c[3]) }); });
+  [[1, 12, 'Énorme Inès, record perso sur 10 km !', 30], [1, 2, 'Merci ! Les quais étaient parfaits ce matin.', 28], [3, 7, 'Les pavés de Lisbonne, je les sens encore 😅', 300]].forEach(function (c) { DB.commentaires.push({ id: ++seq.commentaires, course_id: c[0], profil_id: uid(c[1]), texte: c[2], cree_le: ago(c[3]) }); });
   DB.codes_invitation = [
-    { code: 'RUN-7KQ2X9', pour: 'Noé', role: 'pro1', statut: 'libre', utilise_par: null, cree_le: ago(30), expire_le: new Date(Date.now() + 6 * 864e5).toISOString() },
-    { code: 'RUN-4F7A2C', pour: 'Jules', role: 'pro1', statut: 'utilise', utilise_par: uid(10), cree_le: ago(48), expire_le: new Date(Date.now() + 5 * 864e5).toISOString() },
-    { code: 'RUN-B31D0E', pour: 'Camille', role: 'pro2', statut: 'utilise', utilise_par: uid(3), cree_le: ago(24 * 35), expire_le: ago(24 * 28) }
+    { code: 'RUN-7KQ2X9', pour: 'Noé', role: 'coureur', statut: 'libre', utilise_par: null, cree_le: ago(30), expire_le: new Date(Date.now() + 6 * 864e5).toISOString() },
+    { code: 'RUN-4F7A2C', pour: 'Jules', role: 'coureur', statut: 'utilise', utilise_par: uid(10), cree_le: ago(48), expire_le: new Date(Date.now() + 5 * 864e5).toISOString() },
+    { code: 'RUN-B31D0E', pour: 'Nora', role: 'visiteur', statut: 'utilise', utilise_par: uid(12), cree_le: ago(24 * 35), expire_le: ago(24 * 28) }
   ];
-  [['ines.b', 2, 'Connexion', 'ok', 'iPhone · Safari', 3], ['admincoursesapied', 1, 'Connexion avec double authentification', 'ok', 'Mac · Safari', 4], ['jules.f', 10, 'Inscription avec le code RUN-4F7A2C', 'attente', '', 20], ['camille.t', 3, 'Tentative d\'accès à l\'administration', 'non', 'Android · Chrome', 26], ['lea.r', 4, 'Connexion', 'ok', 'iPhone · Safari', 30], ['tom.v', 6, 'Connexion', 'ok', 'PC Windows · Edge', 52], ['admincoursesapied', 1, 'Code créé : RUN-7KQ2X9', 'ok', '', 30]].forEach(function (j) { DB.journal.push({ id: ++seq.journal, quand: ago(j[5]), profil_id: uid(j[1]), identifiant: j[0], action: j[2], appareil: j[4], resultat: j[3] }); });
+  [['ines.b', 2, 'Connexion', 'ok', 'iPhone · Safari', 3], ['admincoursesapied', 1, 'Connexion avec double authentification', 'ok', 'Mac · Safari', 4], ['jules.f', 10, 'Inscription avec le code RUN-4F7A2C', 'attente', '', 20], ['nora.s', 12, 'Tentative d\'accès à l\'administration', 'non', 'Android · Chrome', 26], ['lea.r', 4, 'Connexion', 'ok', 'iPhone · Safari', 30], ['tom.v', 6, 'Connexion', 'ok', 'PC Windows · Edge', 52], ['admincoursesapied', 1, 'Code créé : RUN-7KQ2X9', 'ok', '', 30]].forEach(function (j) { DB.journal.push({ id: ++seq.journal, quand: ago(j[5]), profil_id: uid(j[1]), identifiant: j[0], action: j[2], appareil: j[4], resultat: j[3] }); });
   DB.journal.sort(function (a, b) { return a.quand < b.quand ? 1 : -1; });
 
   /* ---------- Session simulée ---------- */
   /* vues de contrôle (non proposées dans le bandeau) : écrans de première connexion */
-  var SPEC = { 'admin-2fa': [VUES.admin, 'aal1'], 'admin-code': [VUES.admin, 'aal1'], attente: [uid(10), 'aal1'], mdp: [VUES.pro1, 'aal1'], deconnecte: [null] };
+  var SPEC = { 'admin-2fa': [VUES.admin, 'aal1'], 'admin-code': [VUES.admin, 'aal1'], attente: [uid(10), 'aal1'], mdp: [VUES.coureur, 'aal1'], deconnecte: [null] };
   var SESS = SPEC[vue] ? (SPEC[vue][0] ? { uid: SPEC[vue][0], aal: SPEC[vue][1] } : null) : { uid: VUES[vue] || VUES.admin, aal: vue === 'admin' ? 'aal2' : 'aal1' };
   var FACT = vue === 'admin-2fa' ? [] : [{ id: 'f1', friendly_name: 'Téléphone principal', factor_type: 'totp', status: 'verified', created_at: ago(24 * 20) }];
-  if (vue === 'mdp') DB.profils.forEach(function (p) { if (p.id === VUES.pro1) p.mdp_temporaire = true; });
+  if (vue === 'mdp') DB.profils.forEach(function (p) { if (p.id === VUES.coureur) p.mdp_temporaire = true; });
   var me = function () { return SESS && DB.profils.filter(function (p) { return p.id === SESS.uid; })[0]; };
   var isAdmin = function () { var m = me(); return m && m.role === 'admin' && SESS.aal === 'aal2'; };
-  var isEnc = function () { var m = me(); return m && m.statut === 'actif' && (m.role === 'pro2' || isAdmin()); };
+  var isEnc = function () { return isAdmin(); };
+  var isRunner = function () { var m = me(); return m && m.statut === 'actif' && m.role === 'coureur'; };
   var err = function (m) { return { data: null, error: { message: m } }; };
   var wait = function (v) { return new Promise(function (r) { setTimeout(function () { r(v); }, 35); }); };
   var clone = function (x) { return JSON.parse(JSON.stringify(x)); };
@@ -107,10 +108,11 @@
         var v = Object.assign({}, arr[i]);
         if (t === 'courses') { if (!isAdmin()) return err('new row violates row-level security policy for table "courses"'); v.id = ++seq.courses; v.cree_le = new Date().toISOString(); }
         if (t === 'resultats') {
-          if (!(isEnc() || (v.coureur_id === m.id && v.valide === false))) return err('new row violates row-level security policy for table "resultats"');
+          if (!(isEnc() || (isRunner() && v.coureur_id === m.id && v.valide === false))) return err('new row violates row-level security policy for table "resultats"');
           if (rows.some(function (r) { return r.course_id === v.course_id && r.nom_coureur === v.nom_coureur; })) return err('duplicate key value violates unique constraint');
           v.id = ++seq.resultats; v.cree_le = new Date().toISOString();
         }
+        if (t === 'inscriptions' && !(isEnc() || (isRunner() && v.profil_id === m.id))) return err('new row violates row-level security policy for table "inscriptions"');
         if (t === 'inscriptions' || t === 'bravos') { if (rows.some(function (r) { return r.course_id === v.course_id && r.profil_id === v.profil_id; })) return err('duplicate key value violates unique constraint'); }
         if (t === 'commentaires') { v.id = ++seq.commentaires; v.cree_le = new Date().toISOString(); }
         rows.push(v); out.push(clone(v));
@@ -177,7 +179,7 @@
   /* ---------- Bandeau « Aperçu » ---------- */
   function banner() {
     var b = document.createElement('div'); b.className = 'apb'; b.setAttribute('role', 'region'); b.setAttribute('aria-label', 'Aperçu avec exemples');
-    b.innerHTML = '<b>Aperçu avec exemples</b><span>Rien n\'est réel ni enregistré</span><div class="apv" role="group" aria-label="Voir comme">' + [['pro1', 'Pro 1 · Inès'], ['pro2', 'Pro 2 · Camille'], ['admin', 'Admin']].map(function (v) { return '<button type="button" data-apv="' + v[0] + '" aria-pressed="' + (v[0] === vue) + '">' + v[1] + '</button>'; }).join('') + '</div><button type="button" class="apx" data-apx>Quitter</button>';
+    b.innerHTML = '<b>Aperçu avec exemples</b><span>Rien n\'est réel ni enregistré</span><div class="apv" role="group" aria-label="Voir comme">' + [['coureur', 'Coureur · Inès'], ['visiteur', 'Visiteur · Nora'], ['admin', 'Admin']].map(function (v) { return '<button type="button" data-apv="' + v[0] + '" aria-pressed="' + (v[0] === vue) + '">' + v[1] + '</button>'; }).join('') + '</div><button type="button" class="apx" data-apx>Quitter</button>';
     document.body.appendChild(b);
     b.addEventListener('click', function (e) {
       var x = e.target.closest('[data-apv]'); if (x) { try { sessionStorage.setItem('apercu_vue', x.dataset.apv); } catch (er) {} location.reload(); return; }

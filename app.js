@@ -1,5 +1,5 @@
 /* =======================================================================
-   Site du groupe de course : application (membres, Pro 2, connexion)
+   Site du groupe de course : application (membres, connexion)
    Données : Supabase. Les droits sont vérifiés par la base (règles RLS).
    ======================================================================= */
 (function () {
@@ -30,8 +30,8 @@
   var GR = { '5': ['#FF3D81', '#FF9A3D'], '10': ['#7B4DFF', '#FF3D81'], semi: ['#12B5C7', '#4B5BFF'], marathon: ['#FF9A3D', '#C21E56'], trail: ['#2EE6C8', '#146B5A'], autre: ['#5CA8FF', '#7B4DFF'] };
   var CATL = { '5': '5 km', '10': '10 km', semi: 'Semi-marathon', marathon: 'Marathon', trail: 'Trail', autre: 'Course' };
   var RL = {
-    pro1: { n: 'Profil Pro 1', s: 'Pro 1', c: '#FF3D81', d: 'Membre coureur' },
-    pro2: { n: 'Profil Pro 2', s: 'Pro 2', c: '#FF9A3D', d: 'Encadrant' },
+    coureur: { n: 'Coureur', s: 'Coureur', c: '#FF3D81', d: 'Court avec le groupe : temps, classements, « J\'y vais »' },
+    visiteur: { n: 'Visiteur', s: 'Visiteur', c: '#FF9A3D', d: 'Suit le groupe : voit tout, bravos et commentaires' },
     admin: { n: 'Administrateur', s: 'Admin', c: '#2EE6C8', d: 'Gestion du site' }
   };
   var gv = function (g) { return '--g1:' + g[0] + ';--g2:' + g[1]; };
@@ -104,7 +104,7 @@
     }).sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
     M.byId = {}; M.R.forEach(function (r) { M.byId[r.id] = r; });
     M.medals = {}; M.R.forEach(function (r) { r.res.slice(0, 3).forEach(function (x, k) { (M.medals[x.nom] = M.medals[x.nom] || [0, 0, 0])[k]++; }); });
-    M.members = S.profils.filter(function (p) { return p.role !== 'admin' && p.statut === 'actif' && !p.compte_test; }).map(function (p, i) {
+    M.members = S.profils.filter(function (p) { return p.role === 'coureur' && p.statut === 'actif' && !p.compte_test; }).map(function (p, i) {
       var mine = []; M.R.forEach(function (r) { r.res.forEach(function (x, q) { if (x.pid === p.id) mine.push({ r: r, q: q, t: x.t }); }); });
       return { p: p, n: nameOf(p), ini: iniOf(nameOf(p)), col: MC[i % MC.length], races: mine, c: mine.length, km: mine.reduce(function (a, x) { return a + x.r.km; }, 0), dp: mine.reduce(function (a, x) { return a + x.r.dp; }, 0), t: mine.reduce(function (a, x) { return a + x.t; }, 0) };
     });
@@ -115,7 +115,9 @@
   function colOf(name) { for (var i = 0; i < M.members.length; i++) if (M.members[i].n === name) return M.members[i].col; return MC[name.length % MC.length]; }
   function best(cat) { var b = null; M.R.forEach(function (r) { if (r.cat === cat && r.res.length && (!b || r.res[0].t < b.t)) b = { t: r.res[0].t, r: r, n: r.res[0].nom }; }); return b; }
   function pbOf(pid, cat) { var b = null; M.R.forEach(function (r) { if (r.cat !== cat) return; r.res.forEach(function (x) { if (x.pid === pid && (!b || x.t < b.t)) b = { t: x.t, r: r }; }); }); return b; }
-  var isP2 = function () { return S.me && (S.me.role === 'pro2' || (S.me.role === 'admin' && S.aal === 'aal2')); };
+  /* anciens noms de profils (avant la mise à jour de la base) */
+  var normRole = function (p) { if (p && (p.role === 'pro1' || p.role === 'pro2')) p.role = 'coureur'; return p; };
+  var isRunner = function () { return S.me && S.me.role === 'coureur'; };
 
   /* ---------- Chargement des données ---------- */
   async function q(p) { var r = await p; if (r.error) throw r.error; return r.data; }
@@ -129,7 +131,7 @@
       q(sb.from('commentaires').select('*').order('cree_le', { ascending: true })),
       q(sb.from('parametres').select('*'))
     ]);
-    S.profils = a[0]; S.courses = a[1]; S.res = a[2]; S.ins = a[3]; S.bravos = a[4]; S.coms = a[5];
+    S.profils = a[0].map(normRole); S.courses = a[1]; S.res = a[2]; S.ins = a[3]; S.bravos = a[4]; S.coms = a[5];
     S.params = {}; a[6].forEach(function (x) { S.params[x.cle] = x.valeur; });
     S.me = S.profils.filter(function (p) { return p.id === S.user.id; })[0] || S.me;
     if (S.me && S.me.role === 'admin' && S.aal === 'aal2') {
@@ -233,7 +235,7 @@
     S.user = s.data.session.user;
     var pr = await sb.from('profils').select('*').eq('id', S.user.id).maybeSingle();
     if (pr.error || !pr.data) { showAuth('<div class="af">' + empty('Profil introuvable', 'Ton compte existe mais son profil n\'a pas été créé. Préviens l\'administrateur.') + '<button class="cta" type="button" data-out>Se déconnecter</button></div>'); return; }
-    S.me = pr.data;
+    S.me = normRole(pr.data);
     var al = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); S.aal = (al.data && al.data.currentLevel) || 'aal1';
     if (o.adminEntry && S.me.role !== 'admin') { await sb.rpc('signaler_tentative_admin', { p_appareil: device() }); await sb.auth.signOut(); authTab('admin'); fail('Ce compte n\'a pas les droits d\'administration. La tentative a été enregistrée et l\'administrateur est prévenu.', 'xe'); return; }
     if (S.me.statut === 'bloque') { showAuth('<div class="af">' + empty('Compte bloqué', 'Ton compte a été bloqué par l\'administrateur. Contacte-le si c\'est une erreur.') + '<button class="cta" type="button" data-out>Se déconnecter</button></div>'); return; }
@@ -304,10 +306,10 @@
   function amIn(r) { return r.ins.some(function (x) { return x.profil_id === S.user.id; }); }
   B.home = function () {
     var t = M.tot, ev = t.dp / 8849, up = nextRace(), done = M.R.filter(function (r) { return r.done; }), golds = 0; Object.keys(M.medals).forEach(function (n) { golds += M.medals[n][0]; });
-    var h = (S.me.role !== 'admin' ? '<button class="mestrip" type="button" data-me style="--rc:' + RL[S.me.role].c + '"><span class="a">' + iniOf(nameOf(S.me)) + '</span><div><b>Mon espace</b><small>' + RL[S.me.role].n + ' · mes temps, mes infos' + (isP2() ? ', outils Pro 2' : '') + '</small></div><em>Ouvrir ›</em></button>' : '<button class="mestrip" type="button" data-adm style="--rc:#2EE6C8"><span class="a">AD</span><div><b>Console administrateur</b><small>Comptes, codes, courses, résultats</small></div><em>Ouvrir ›</em></button>') +
+    var h = (S.me.role !== 'admin' ? '<button class="mestrip" type="button" data-me style="--rc:' + RL[S.me.role].c + '"><span class="a">' + iniOf(nameOf(S.me)) + '</span><div><b>Mon espace</b><small>' + RL[S.me.role].n + (isRunner() ? ' · mes temps, mes infos' : ' · mes infos') + '</small></div><em>Ouvrir ›</em></button>' : '<button class="mestrip" type="button" data-adm style="--rc:#2EE6C8"><span class="a">AD</span><div><b>Console administrateur</b><small>Comptes, codes, courses, résultats</small></div><em>Ouvrir ›</em></button>') +
       '<div class="hero"><p class="k">Le groupe · toutes les courses</p><div class="h4"><div><small>Distance</small><b>' + nf(t.km) + '<u>km</u></b></div><div><small>D+ total</small><b>' + nf(t.dp) + '<u>m</u></b></div><div><small>Temps de course</small><b>' + Math.round(t.t / 3600) + '<u>h</u></b></div><div><small>Courses</small><b>' + t.courses + '</b></div></div>' +
       '<div class="evr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20l7-12 4 6 3-4 6 10z"/></svg><div><b>' + fr(ev, 2) + ' × l\'Everest</b><small>en dénivelé positif cumulé (8 849 m)</small></div><i><b style="width:' + Math.min(100, Math.round((ev % 1) * 100)) + '%"></b></i></div></div>';
-    if (up) h += '<button class="fc up" type="button" data-act="' + up.id + '"><div class="upt"><div><p class="k" style="color:var(--mut)">Prochaine course</p><div class="n">' + esc(up.n) + '</div><p>' + esc(up.ville) + ' · ' + up.f + ' · ' + kmTxt(up.km) + ' km · D+ ' + nf(up.dp) + ' m</p></div><div class="cd"><b>' + (up.dj ? 'J-' + up.dj : 'Auj.') + '</b><small>' + (up.dj ? 'jours' : '') + '</small></div></div><div class="upb"><small>' + up.ins.length + ' inscrit' + (up.ins.length > 1 ? 's' : '') + '</small><span class="btn' + (amIn(up) ? ' on' : '') + '" role="button" tabindex="0" data-go="' + up.id + '">' + (amIn(up) ? 'Tu y vas ✓' : 'J\'y vais') + '</span></div></button>';
+    if (up) h += '<button class="fc up" type="button" data-act="' + up.id + '"><div class="upt"><div><p class="k" style="color:var(--mut)">Prochaine course</p><div class="n">' + esc(up.n) + '</div><p>' + esc(up.ville) + ' · ' + up.f + ' · ' + kmTxt(up.km) + ' km · D+ ' + nf(up.dp) + ' m</p></div><div class="cd"><b>' + (up.dj ? 'J-' + up.dj : 'Auj.') + '</b><small>' + (up.dj ? 'jours' : '') + '</small></div></div><div class="upb"><small>' + up.ins.length + ' inscrit' + (up.ins.length > 1 ? 's' : '') + '</small>' + (isRunner() ? '<span class="btn' + (amIn(up) ? ' on' : '') + '" role="button" tabindex="0" data-go="' + up.id + '">' + (amIn(up) ? 'Tu y vas ✓' : 'J\'y vais') + '</span>' : '') + '</div></button>';
     if (golds) h += '<div class="medb"><div>' + medal(1, 30) + '<span><b>' + golds + ' médaille' + (golds > 1 ? 's' : '') + ' d\'or</b><small>distribuées sur les podiums</small></span></div><button class="btn s" type="button" data-v2="records">Le tableau</button></div>';
     h += '<p class="feedh">Fil d\'activité</p>' + (done.length ? done.slice(0, 6).map(feedCard).join('') + (done.length > 6 ? '<button class="more" type="button" data-v2="courses">Voir toutes les courses</button>' : '') : empty('Aucune course pour l\'instant', 'L\'administrateur ajoute bientôt l\'historique du groupe.'));
     $('#v-home').innerHTML = h;
@@ -454,7 +456,7 @@
   }
   function rRace() {
     var r = M.byId[ACT.id]; if (!r) { closeAct(); return; }
-    if (!r.res.length) { $('#acb').innerHTML = '<div class="ah"><p class="k">Terminée · ' + esc(r.ville) + ' · ' + dateTxt(r.d, true) + '</p><h2>' + esc(r.n) + '</h2></div>' + empty('Résultats pas encore saisis', 'Ajoute ton temps : il sera visible après validation.') + '<button class="cta" type="button" data-add="' + r.id + '">Ajouter mon temps</button>' + comBlock(r); return; }
+    if (!r.res.length) { $('#acb').innerHTML = '<div class="ah"><p class="k">Terminée · ' + esc(r.ville) + ' · ' + dateTxt(r.d, true) + '</p><h2>' + esc(r.n) + '</h2></div>' + empty('Résultats pas encore saisis', isRunner() ? 'Ajoute ton temps : il sera visible après validation.' : 'Les temps apparaîtront ici dès qu\'ils seront saisis.') + (isRunner() ? '<button class="cta" type="button" data-add="' + r.id + '">Ajouter mon temps</button>' : '') + comBlock(r); return; }
     var j = Math.min(ACT.j, r.res.length - 1), x = r.res[j], lead = r.res[0].t, bg = best(r.cat), isRec = bg && bg.r === r && r.cat !== 'autre', pb = x.pid ? pbOf(x.pid, r.cat) : null, isPb = pb && pb.r === r && r.cat !== 'autre';
     var badges = (j < 3 ? '<span class="bd b' + (j + 1) + '">' + medal(j + 1, 16) + ['Médaille d\'or', 'Médaille d\'argent', 'Médaille de bronze'][j] + '</span>' : '<span class="bd">' + (j + 1) + 'e sur ' + r.res.length + '</span>') + (j === 0 && isRec ? '<span class="bd rec">🏆 Record du groupe</span>' : '') + (isPb ? '<span class="bd pbb">★ Record perso</span>' : '');
     var hasMine = r.res.some(function (y) { return y.pid === S.user.id; }) || S.res.some(function (y) { return y.course_id === r.id && y.coureur_id === S.user.id; });
@@ -467,14 +469,14 @@
       '<div class="gdp"><span>D+ cumulé de tout le groupe sur cette course</span><b>' + nf(r.dp * r.res.length) + ' m</b></div>' +
       '<div class="cx gpxs">' + ico('upload') + '<div><b>Tracé, profil d\'altitude, temps au km</b><small>Disponibles quand le fichier GPX de la course sera ajouté (prochaine étape).</small></div></div>' +
       '<div class="cx"><div class="ch"><b>Classement du groupe</b><small>' + r.res.length + ' arrivées</small></div>' + r.res.map(function (y, k) { return '<button class="rk' + (k === j ? ' me' : '') + '" type="button" data-rn="' + k + '"><span class="pos">' + (k < 3 ? medal(k + 1, 24) : '<b>' + (k + 1) + '</b>') + '</span><span class="a" style="--c:' + colOf(y.nom) + '">' + iniOf(y.nom) + '</span><div><strong>' + esc(y.nom) + '</strong><small>' + fP(y.t / r.km) + ' /km' + (k === 0 && isRec ? ' · <span class="pr">Record du groupe</span>' : '') + '</small></div><em>' + fT(y.t) + '<small>' + (k ? '+' + fT(y.t - lead) : 'Vainqueur') + '</small></em></button>'; }).join('') + '</div>' +
-      (!hasMine && S.me.role !== 'admin' ? '<button class="more" type="button" data-add="' + r.id + '">J\'ai couru cette course : ajouter mon temps</button>' : '') +
+      (!hasMine && isRunner() ? '<button class="more" type="button" data-add="' + r.id + '">J\'ai couru cette course : ajouter mon temps</button>' : '') +
       comBlock(r);
   }
   function rUp() {
     var r = M.byId[ACT.id], on = amIn(r);
     $('#acb').innerHTML = '<div class="ah"><p class="k">À venir · ' + esc(r.ville) + ' · ' + dateTxt(r.d, true) + '</p><h2>' + esc(r.n) + '</h2><p class="ter">' + CATL[r.cat] + (r.desc ? ' · ' + esc(r.desc) : '') + '</p></div>' +
       '<div class="cdw"><div><b>' + r.dj + '</b><small>jour' + (r.dj > 1 ? 's' : '') + '</small></div><div><b>' + kmTxt(r.km) + '</b><small>km</small></div><div><b>' + nf(r.dp) + '</b><small>m de D+</small></div><div><b>' + r.ins.length + '</b><small>inscrit' + (r.ins.length > 1 ? 's' : '') + '</small></div></div>' +
-      (S.me.role !== 'admin' ? '<button class="btn gob' + (on ? ' on' : '') + '" type="button" data-go="' + r.id + '">' + (on ? 'Tu y vas ✓ (toucher pour annuler)' : 'J\'y vais') + '</button>' : '') +
+      (isRunner() ? '<button class="btn gob' + (on ? ' on' : '') + '" type="button" data-go="' + r.id + '">' + (on ? 'Tu y vas ✓ (toucher pour annuler)' : 'J\'y vais') + '</button>' : '') +
       '<div class="cx"><div class="ch"><b>Qui y va ?</b><small>' + r.ins.length + ' inscrit' + (r.ins.length > 1 ? 's' : '') + '</small></div>' + (r.ins.length ? '<div class="wg">' + r.ins.map(function (x) { var p = M.people[x.profil_id], n = p ? nameOf(p) : '?'; return '<span><i style="--c:' + colOf(n) + '">' + iniOf(n) + '</i>' + esc(n.split(' ')[0]) + '</span>'; }).join('') + '</div>' : '<p class="xnote" style="margin:0">Personne pour l\'instant.</p>') + '</div>' + comBlock(r);
   }
   function rProf() {
@@ -495,15 +497,14 @@
     var me = S.me, r = me.role, m = M.members.filter(function (x) { return x.p.id === me.id; })[0] || { km: 0, dp: 0, c: 0, races: [], n: nameOf(me) }, md = M.medals[nameOf(me)] || [0, 0, 0];
     var myRes = S.res.filter(function (x) { return x.coureur_id === me.id; }), pend = myRes.filter(function (x) { return !x.valide; }), nx = nextRace();
     var tile = function (ic, t, s, attr, cls) { return '<button class="mf ' + (cls || '') + '" type="button" ' + (attr || '') + '>' + ico(ic) + '<b>' + t + '</b><small>' + s + '</small></button>'; };
-    var toVal = S.res.filter(function (x) { return !x.valide; }).length;
     $('#acb').innerHTML = '<div class="meh" style="--rc:' + RL[r].c + '"><div class="mea">' + iniOf(nameOf(me)) + '</div><div><h2>' + esc(nameOf(me)) + '</h2><p>' + rbadge(r) + ' ' + RL[r].n + ' · identifiant <b>' + esc(me.identifiant) + '</b></p></div></div>' +
-      '<nav class="mnav" aria-label="Sections"><button type="button" data-mj="mdb">Tableau de bord</button><button type="button" data-mj="mfx">Fonctionnalités</button><button type="button" data-mj="mif">Mes infos</button><button type="button" data-mj="msc">Sécurité</button></nav>' +
+      (isRunner() ? '<nav class="mnav" aria-label="Sections"><button type="button" data-mj="mdb">Tableau de bord</button><button type="button" data-mj="mfx">Fonctionnalités</button><button type="button" data-mj="mif">Mes infos</button><button type="button" data-mj="msc">Sécurité</button></nav>' +
       '<section id="mdb"><p class="feedh">Mon tableau de bord</p><div class="kpi k4"><div><small>Mes courses</small><b>' + m.c + '</b></div><div><small>Distance</small><b>' + nf(m.km) + ' km</b></div><div><small>D+ total</small><b>' + nf(m.dp) + ' m</b></div><div><small>Podiums</small><b>' + (md[0] + md[1] + md[2]) + '</b></div></div>' +
       (nx ? '<button class="fc up" type="button" data-act="' + nx.id + '"><div class="upt"><div><p class="k" style="color:var(--mut)">' + (amIn(nx) ? 'Ta prochaine course' : 'Prochaine course du groupe') + '</p><div class="n" style="font-size:20px">' + esc(nx.n) + '</div><p>' + esc(nx.ville) + ' · ' + nx.f + ' · ' + kmTxt(nx.km) + ' km</p></div><div class="cd"><b>' + (nx.dj ? 'J-' + nx.dj : 'Auj.') + '</b></div></div></button>' : '') +
       '<div class="cab sm">' + [0, 1, 2].map(function (q2) { return '<div class="' + (md[q2] ? '' : 'off') + '">' + medal(q2 + 1, 28) + '<b>' + md[q2] + '</b></div>'; }).join('') + '</div>' +
       (pend.length ? '<div class="lockc">' + ico('clock') + '<div><b>' + pend.length + ' temps en attente de validation</b><small>' + pend.map(function (x) { var c = S.courses.filter(function (y) { return y.id === x.course_id; })[0]; return esc(c ? c.nom : '?') + ' (' + fT(sec(x.temps)) + ')'; }).join(', ') + '</small></div></div>' : '') + '</section>' +
       '<section id="mfx"><p class="feedh">Mes fonctionnalités</p><div class="mfg">' + tile('clock', 'Ajouter mon temps', 'Après une course', 'data-add=""') + tile('flag', 'Mes inscriptions', M.R.filter(function (x) { return !x.done && amIn(x); }).length + ' course(s) à venir', 'data-v2="courses"') + tile('star', 'Mes records', 'Records perso', m.p ? 'data-prof="' + me.id + '"' : 'data-v2="records"') + tile('key', 'Mot de passe', 'Le changer', 'data-mj="msc"') + '</div>' +
-      (isP2() && r !== 'admin' ? '<div class="pro2"><p class="k">' + ico('access') + 'Outils Profil Pro 2</p><div class="mfg">' + tile('check', 'Valider les temps', toVal + ' en attente', 'data-p2="val"', 'p2') + tile('log', 'Saisir des résultats', 'Pour une course', 'data-p2="saisie"', 'p2') + tile('users', 'Inscriptions', 'Qui va courir', 'data-p2="ins"', 'p2') + '</div></div>' : r === 'pro1' ? '<div class="lockc">' + ico('lock') + '<div><b>Outils d\'encadrement</b><small>Saisie et validation des résultats : réservées au Profil Pro 2.</small></div></div>' : '') + '</section>' +
+      '<div class="lockc">' + ico('check') + '<div><b>Tes temps sont vérifiés</b><small>Un temps que tu ajoutes est visible par le groupe après validation par l\'administrateur.</small></div></div></section>' : '<div class="lockc vis">' + ico('site') + '<div><b>Profil Visiteur</b><small>Tu suis le groupe : tu vois les courses, les résultats, les médailles et la carte, et tu peux envoyer des bravos et des commentaires. Pour courir avec le groupe (temps, « J\'y vais »), demande le profil Coureur à l\'administrateur.</small></div></div>') +
       '<section id="mif"><p class="feedh">Mes informations</p><form class="cx inf" data-meinfo><div class="two"><div><label class="lb" for="mp">Prénom</label><input class="in" id="mp" value="' + esc(me.prenom) + '" maxlength="40"></div><div><label class="lb" for="mn">Nom</label><input class="in" id="mn" value="' + esc(me.nom) + '" maxlength="40"></div></div><div class="ir"><small>Identifiant</small><b>' + esc(me.identifiant) + '</b></div><div class="ir col"><small>Profil</small><p>' + rbadge(r) + ' ' + RL[r].n + '</p><span class="lk2">' + ico('lock') + 'Seul l\'administrateur peut changer ton profil</span></div><button class="btn" type="submit">Enregistrer</button></form></section>' +
       '<section id="msc"><p class="feedh">Sécurité et données</p><form class="cx inf" data-mepw><label class="lb" for="mw1">Nouveau mot de passe</label><input class="in" id="mw1" type="password" autocomplete="new-password" placeholder="8 caractères, lettres et chiffres"><label class="lb" for="mw2">Confirme-le</label><input class="in" id="mw2" type="password" autocomplete="new-password"><button class="btn" type="submit">Changer mon mot de passe</button></form>' +
       '<div class="dg"><button type="button" class="more" data-export>Télécharger mes données</button><button type="button" class="more dng2" data-delme>Supprimer mon compte</button></div></section>';

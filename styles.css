@@ -785,3 +785,6 @@ body.incon .apb{bottom:16px;z-index:400}
 /* Écrans admin / double authentification : on gagne de la place pour le QR code */
 .auth.isadm .ahd h1,.auth.isadm .ahd>p{display:none}
 .auth.isadm .ahd{padding-bottom:4px}
+/* Profils Coureur / Visiteur */
+.rbg.coureur{background:rgba(255,61,129,.2);color:#FF8DB4}.rbg.visiteur{background:rgba(255,154,61,.2);color:#FFB877}
+.lockc.vis>.ic{color:var(--or)}
