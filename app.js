@@ -168,7 +168,7 @@
   function fail(msg, id) { var e = $('#aerr'); if (e) e.textContent = msg; if (id) { var el = $('#' + id); if (el) { el.classList.remove('bad'); void el.offsetWidth; el.classList.add('bad'); el.focus(); } } }
   var V = function (id) { var el = $('#' + id); return el ? el.value.trim() : ''; };
   var ID_RE = /^[a-z0-9._-]{3,30}$/;
-  function loginErr(e) { var m = (e && e.message) || ''; if (/banned/i.test(m)) return 'Ton compte est bloqué. Contacte l\'administrateur.'; if (/Invalid login/i.test(m)) return 'Identifiant ou mot de passe incorrect.'; return errTxt(e); }
+  function loginErr(e) { var m = (e && e.message) || ''; if (/banned/i.test(m)) return 'Ton compte est bloqué. Contacte l\'administrateur.'; if (/not confirmed/i.test(m)) return 'Ton compte est bien créé, mais il n\'est pas encore activé côté serveur. Préviens l\'administrateur, puis reconnecte-toi.'; if (/Invalid login/i.test(m)) return 'Identifiant ou mot de passe incorrect.'; return errTxt(e); }
 
   $('#aseg').addEventListener('click', function (e) { var b = e.target.closest('[data-at]'); if (b) authTab(b.dataset.at); });
   $('#abody').addEventListener('click', function (e) {
