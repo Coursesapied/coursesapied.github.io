@@ -80,7 +80,7 @@
   var rbadge = function (r) { return '<span class="rbg ' + r + '">' + RL[r].s + '</span>'; };
   var empty = function (t, s) { return '<div class="empty"><b>' + t + '</b><span>' + (s || '') + '</span></div>'; };
   function busy(btn, on) { if (!btn) return; btn.disabled = on; btn.classList.toggle('busy', on); }
-  function errTxt(e) { var m = (e && (e.message || e.error_description || e.msg)) || String(e); if (/JWT|session/i.test(m)) return 'Ta session a expiré : reconnecte-toi.'; if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Pas de connexion internet.'; return m; }
+  function errTxt(e) { var m = (e && (e.message || e.error_description || e.msg)) || String(e); if (/JWT|session/i.test(m)) return 'Ta session a expiré : reconnecte-toi.'; if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Pas de connexion internet.'; if (/row-level security|permission denied|violates row/i.test(m)) return 'Action refusée par la base de données : ce compte n\'a pas ce droit. Si tu es admin, recharge la page et reconnecte-toi avec « Accès administrateur ».'; if (/null value in column/i.test(m)) return 'Il manque une information obligatoire.'; return m; }
 
   function setGroupName(g) {
     if (!g) return;
@@ -616,5 +616,9 @@
     if (!$('#auth').hidden && $('#abody [data-form="signup"]')) authTab('signup');
   });
   route({}).catch(function (e) { $('#auth').hidden = false; authTab('login'); toast(errTxt(e)); });
-  sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT' && S.user) { S.user = null; $('#auth').hidden = false; authTab('login'); } });
+  sb.auth.onAuthStateChange(function (ev, session) {
+    if (ev === 'SIGNED_OUT' && S.user) { S.user = null; if (window.ADMIN) window.ADMIN.close(); closeAct(); $('#auth').hidden = false; authTab('login'); return; }
+    /* un autre compte s'est connecté dans un autre onglet du même navigateur : on recharge pour ne jamais agir avec le mauvais compte */
+    if (S.user && session && session.user && session.user.id !== S.user.id) { location.reload(); }
+  });
 })();

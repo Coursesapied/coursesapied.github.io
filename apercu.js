@@ -106,7 +106,7 @@
       var arr = Array.isArray(this.v) ? this.v : [this.v], out = [];
       for (var i = 0; i < arr.length; i++) {
         var v = Object.assign({}, arr[i]);
-        if (t === 'courses') { if (!isAdmin()) return err('new row violates row-level security policy for table "courses"'); v.id = ++seq.courses; v.cree_le = new Date().toISOString(); }
+        if (t === 'courses') { if (!isAdmin()) return err('new row violates row-level security policy for table "courses"'); if (v.description == null || v.ville == null) return err('null value in column "description" violates not-null constraint'); v.id = ++seq.courses; v.cree_le = new Date().toISOString(); }
         if (t === 'resultats') {
           if (!(isEnc() || (isRunner() && v.coureur_id === m.id && v.valide === false))) return err('new row violates row-level security policy for table "resultats"');
           if (rows.some(function (r) { return r.course_id === v.course_id && r.nom_coureur === v.nom_coureur; })) return err('duplicate key value violates unique constraint');

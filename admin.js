@@ -329,7 +329,7 @@
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dt)) { err.textContent = 'Choisis la date de la course.'; return; }
       if (!(km > 0 && km < 1000)) { err.textContent = 'Indique la distance en km (ex. 10 ou 21,1).'; return; }
       if (isNaN(dp) || dp < 0) { err.textContent = 'Le D+ est un nombre de mètres (ex. 80).'; return; }
-      var row = { nom: nom, ville: ville, date_course: dt, distance_km: km, denivele_m: dp, categorie: V('cct'), description: V('cde') || null, lat: DRAFT && DRAFT.lat != null ? DRAFT.lat : null, lon: DRAFT && DRAFT.lon != null ? DRAFT.lon : null };
+      var row = { nom: nom, ville: ville, date_course: dt, distance_km: km, denivele_m: dp, categorie: V('cct'), description: V('cde'), lat: DRAFT && DRAFT.lat != null ? DRAFT.lat : null, lon: DRAFT && DRAFT.lon != null ? DRAFT.lon : null };
       busyOn(btn);
       var isNew = EDIT === null, r = !isNew ? await call(sb.from('courses').update(row).eq('id', EDIT), 'Course enregistrée') : await call(sb.from('courses').insert(Object.assign({ cree_par: S.user.id }, row)).select('id'), 'Course publiée : tout le groupe la voit déjà');
       busyOff(btn); if (!r) return; EDIT = null; DRAFT = null;
