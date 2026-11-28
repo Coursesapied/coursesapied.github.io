@@ -37,14 +37,22 @@
   var pendRes = function () { return S.res.filter(function (r) { return !r.valide; }); };
   var courseName = function (id) { var c = M.byId[id]; return c ? c.n : '?'; };
   function notifs() {
-    var L = [], pref = lsGet('notif_pref', { req: 1, sec: 1, res: 1, race: 1, code: 1 });
+    var L = [], pref = lsGet('notif_pref', {});
     users().filter(function (u) { return u.st === 'attente'; }).forEach(function (u) { L.push({ k: 'req', t: u.n + ' attend ta validation', s: 'Compte « ' + u.p.identifiant + ' » créé ' + DT(u.p.cree_le).toLowerCase(), w: u.p.cree_le, go: 'u:' + u.id }); });
     var lim = Date.now() - 30 * 864e5;
-    S.journal.forEach(function (j) { if (j.resultat === 'non' && new Date(j.quand) > lim) L.push({ k: 'sec', t: j.action, s: (j.identifiant || '?') + (j.appareil ? ' · ' + j.appareil : ''), w: j.quand, go: 'log' }); });
+    S.journal.forEach(function (j) {
+      if (new Date(j.quand) <= lim) return;
+      if (j.resultat === 'non') { L.push({ k: 'sec', t: j.action, s: (j.identifiant || '?') + (j.appareil ? ' · ' + j.appareil : ''), w: j.quand, go: 'log' }); return; }
+      /* nouveau membre entré directement avec son code (sans validation manuelle) */
+      if (j.resultat === 'ok' && (/^Inscription/.test(j.action) || /^Code RUN-[0-9A-F]{6} utilisé/.test(j.action))) {
+        var p = j.profil_id && M.people[j.profil_id], code = (j.action.match(/RUN-[0-9A-F]{6}/) || [])[0], c = code && S.codes.filter(function (x) { return x.code === code; })[0];
+        L.push({ k: 'join', t: 'Nouveau membre : ' + (p ? A.nameOf(p) : j.identifiant || '?'), s: 'Identifiant « ' + (j.identifiant || '?') + ' »' + (code ? ' · code ' + code : '') + (c && c.pour ? ' prévu pour ' + c.pour : '') + (p ? ' · ' + RL[p.role].n : ''), w: j.quand, go: p ? 'u:' + p.id : 'users' });
+      }
+    });
     var pr = pendRes(); if (pr.length) L.push({ k: 'res', t: pr.length + ' temps à valider', s: pr.slice(0, 4).map(function (r) { return r.nom_coureur + ' (' + courseName(r.course_id) + ')'; }).join(', '), w: pr.map(function (r) { return r.cree_le; }).sort().pop(), go: 'results' });
     M.R.forEach(function (r) { if (!r.done && r.dj >= 0 && r.dj <= 7) L.push({ k: 'race', t: (r.dj ? 'J-' + r.dj : 'Aujourd\'hui') + ' : ' + r.n, s: r.ins.length + ' inscrit' + (r.ins.length > 1 ? 's' : ''), w: new Date(Date.now() - (7 - r.dj) * 36e5).toISOString(), go: 'courses' }); });
     S.codes.forEach(function (x) { if (x.statut === 'libre' && !codeExp(x) && new Date(x.expire_le) - Date.now() < 2 * 864e5) L.push({ k: 'code', t: 'Le code ' + x.code + ' expire bientôt', s: (x.pour ? 'Pour ' + x.pour + ' · ' : '') + 'expire le ' + DJ(x.expire_le), w: x.cree_le, go: 'codes' }); });
-    return L.filter(function (n) { return pref[n.k]; }).sort(function (a, b) { return a.w < b.w ? 1 : -1; });
+    return L.filter(function (n) { return pref[n.k] !== 0; }).sort(function (a, b) { return a.w < b.w ? 1 : -1; });
   }
   var unread = function () { var lu = lsGet('notif_lu', ''); return notifs().filter(function (n) { return n.w > lu; }).length; };
 
@@ -192,9 +200,9 @@
         '<form id="crb" novalidate><p class="lb" style="margin-top:22px">Coller plusieurs résultats</p><textarea class="in cta2" id="crx" rows="6" placeholder="Une ligne par coureur :&#10;Inès B. ; 44:10&#10;Léa R. ; 47:32"></textarea><p class="xnote">Le nom puis le temps, séparés par « ; ». Si le nom correspond à un membre, son compte est relié automatiquement.</p><p class="err" id="crbe" role="alert"></p><button class="cta tl" type="submit">Importer ces résultats</button></form></div></div>' : '<div class="cc2"><p class="xnote">Aucune course passée. Les résultats se saisissent une fois la course ajoutée (Courses et carte) et sa date atteinte.</p><button type="button" class="cbtn sm" data-cp="courses">Aller aux courses</button></div>');
   };
   CP.notif = function () {
-    var L = notifs(), lu = lsGet('notif_lu', ''), pref = lsGet('notif_pref', { req: 1, sec: 1, res: 1, race: 1, code: 1 }), ic = { sec: 'access', req: 'create', res: 'log', race: 'flag', code: 'codes' };
+    var L = notifs(), lu = lsGet('notif_lu', ''), pref = lsGet('notif_pref', {}), ic = { sec: 'access', req: 'create', res: 'log', race: 'flag', code: 'codes', join: 'users' };
     return '<div class="cc2"><div class="cch"><b>Notifications</b><button type="button" class="mini" id="cnr">Tout marquer comme lu</button></div>' + (L.length ? L.map(function (n) { return '<button type="button" class="cnf' + (n.w > lu ? ' un' : '') + ' ' + n.k + '" data-ngo="' + esc(n.go) + '">' + ico(ic[n.k] || 'notif') + '<div><b>' + esc(n.t) + '</b><small>' + esc(n.s) + '</small></div><em>' + DT(n.w) + '</em></button>'; }).join('') : '<p class="xnote">Aucune notification ✓</p>') + '</div>' +
-      '<div class="cc2"><div class="cch"><b>Afficher les alertes</b><small>Sur cet appareil</small></div>' + [['req', 'Nouvelle demande d\'inscription'], ['sec', 'Tentative refusée (admin, code invalide…)'], ['res', 'Temps envoyés à valider'], ['race', 'Course dans les 7 prochains jours'], ['code', 'Code d\'invitation qui expire bientôt']].map(function (x) { return '<label class="tg2"><span>' + x[1] + '</span><input type="checkbox" data-npref="' + x[0] + '"' + (pref[x[0]] ? ' checked' : '') + '><i></i></label>'; }).join('') + '</div>';
+      '<div class="cc2"><div class="cch"><b>Afficher les alertes</b><small>Sur cet appareil</small></div>' + [['join', 'Nouveau membre inscrit avec son code'], ['req', 'Nouvelle demande d\'inscription'], ['sec', 'Tentative refusée (admin, code invalide…)'], ['res', 'Temps envoyés à valider'], ['race', 'Course dans les 7 prochains jours'], ['code', 'Code d\'invitation qui expire bientôt']].map(function (x) { return '<label class="tg2"><span>' + x[1] + '</span><input type="checkbox" data-npref="' + x[0] + '"' + (pref[x[0]] !== 0 ? ' checked' : '') + '><i></i></label>'; }).join('') + '</div>';
   };
   CP.log = function () {
     var rr = { ok: ['Réussi', 'ok'], non: ['Refusé', 'blk'], attente: ['En attente', 'wait'] };
@@ -291,7 +299,7 @@
     if (t.dataset.setrole) { var p = M.people[t.dataset.setrole]; await act(function () { return call(sb.rpc('admin_changer_profil', { p_profil: p.id, p_role: t.value }), A.nameOf(p) + ' passe en ' + RL[t.value].n); }); return; }
     if (t.dataset.ctest) { await act(function () { return call(sb.from('profils').update({ compte_test: t.checked }).eq('id', t.dataset.ctest), t.checked ? 'Compte de test : caché des classements' : 'Compte normal'); }); return; }
     if (t.dataset.param) { var v = t.checked; await act(function () { return call(sb.from('parametres').update({ valeur: v }).eq('cle', t.dataset.param), v ? 'Validation manuelle activée' : 'Validation automatique activée'); }); return; }
-    if (t.dataset.npref) { var pr = lsGet('notif_pref', { req: 1, sec: 1, res: 1, race: 1, code: 1 }); pr[t.dataset.npref] = t.checked ? 1 : 0; lsSet('notif_pref', pr); cgo('notif', true); return; }
+    if (t.dataset.npref) { var pr = lsGet('notif_pref', {}); pr[t.dataset.npref] = t.checked ? 1 : 0; lsSet('notif_pref', pr); cgo('notif', true); return; }
     if (t.id === 'crc') { RCID = +t.value; NEXTM = null; cgo('results', true); return; }
     if (t.id === 'crm') { var n = $('#crn'); if (n) { n.disabled = !!t.value; if (t.value) n.value = ''; } return; }
   });
