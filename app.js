@@ -141,7 +141,7 @@
     build();
     setGroupName(S.params.nom_groupe || CFG.nomGroupe);
   }
-  async function refresh() { try { await loadAll(); renderAll(); } catch (e) { toast(errTxt(e)); } }
+  async function refresh() { if (VIEW) return; try { await loadAll(); renderAll(); } catch (e) { toast(errTxt(e)); } }
   function renderAll() {
     Object.keys(B).forEach(function (k) { if ($('#v-' + k).classList.contains('on')) B[k](); });
     if (!$('#act').hidden && ACT) renderAct();
@@ -429,6 +429,39 @@
      DÉTAIL : récap, fiche à venir, profil, mon espace, ajout de temps, outils Pro 2
      ===================================================================== */
   var ACT = null;
+
+  /* =====================================================================
+     VUE D'UN MEMBRE (pour l'admin) : le site exactement comme il le voit,
+     en lecture seule. Rien n'est envoyé à la base pendant cette vue.
+     ===================================================================== */
+  var VIEW = null;
+  function viewAs(pid) {
+    if (VIEW || !(S.me && S.me.role === 'admin' && S.aal === 'aal2')) return;
+    var p = S.profils.filter(function (x) { return x.id === pid; })[0]; if (!p || p.statut !== 'actif') return;
+    VIEW = { me: S.me, user: S.user, aal: S.aal, res: S.res };
+    S.me = Object.assign({}, p); S.user = { id: p.id }; S.aal = 'aal1';
+    S.res = VIEW.res.filter(function (r) { return r.valide || r.coureur_id === p.id; });   /* ce que la base lui montre */
+    build(); if (window.ADMIN) window.ADMIN.close(); closeAct(); closeSheet(); enterUI();
+    var b = document.createElement('div'); b.className = 'apb vab'; b.id = 'vab'; b.setAttribute('role', 'region'); b.setAttribute('aria-label', 'Vue d\'un membre');
+    b.innerHTML = '<b>Vue de ' + esc(nameOf(p)) + '</b><span>' + RL[p.role].n + ' · lecture seule</span><button type="button" class="apx" id="vabx">Revenir à la console</button>';
+    document.body.appendChild(b); $('#vabx').addEventListener('click', stopView);
+    toast('Tu vois le site exactement comme ' + nameOf(p));
+  }
+  function stopView() {
+    if (!VIEW) return; var pid = S.user.id;
+    S.me = VIEW.me; S.user = VIEW.user; S.aal = VIEW.aal; S.res = VIEW.res; VIEW = null;
+    var b = $('#vab'); if (b) b.remove();
+    closeAct(); closeSheet(); build(); enterUI();
+    if (window.ADMIN) Promise.resolve(window.ADMIN.open('users')).then(function () { if (window.ADMIN.drawer) window.ADMIN.drawer(pid); });
+  }
+  var WRITES = '[data-go],[data-bravo],[data-delcom],[data-val],[data-delres],[data-export]';
+  var roMsg = function () { toast('Vue de ' + nameOf(S.me) + ' : lecture seule, rien n\'est enregistré.'); };
+  document.addEventListener('click', function (e) {
+    if (!VIEW) return;
+    if (e.target.closest('#slog')) { e.preventDefault(); e.stopImmediatePropagation(); stopView(); return; }
+    if (e.target.closest(WRITES)) { e.preventDefault(); e.stopImmediatePropagation(); roMsg(); }
+  }, true);
+  document.addEventListener('submit', function (e) { if (!VIEW) return; e.preventDefault(); e.stopImmediatePropagation(); roMsg(); }, true);
   function setHead(title, tag, globe) { $('#att').textContent = title; $('#atg').textContent = tag; $('#glw').hidden = !globe; $('#act').hidden = false; $('#acs').scrollTop = 0; }
   function openAct(id, arn) {
     var r = M.byId[id]; if (!r) return; var mine = -1; r.res.forEach(function (x, k) { if (x.pid === S.user.id) mine = k; });
@@ -610,15 +643,16 @@
   function globeMap() { var cv = $('#glm'); if (!cv) return null; if (!GM || GMcv !== cv) { GMcv = cv; GM = makeGlobe(cv, { z0: 5.6, z1: 4.3, dot: 0.026, pin: 0.016, active: function () { return !ACT && $('#v-carte').classList.contains('on') && CMODE === 'globe' && $('#glm') === GMcv; } }); } return GM; }
 
   /* ---------- Démarrage ---------- */
-  window.APP = { sb: sb, S: S, M: M, $: $, $$: $$, esc: esc, fT: fT, fP: fP, fr: fr, nf: nf, kmTxt: kmTxt, dateTxt: dateTxt, sec: sec, parseTime: parseTime, ivOf: ivOf, toast: toast, medal: medal, ico: ico, rbadge: rbadge, empty: empty, busy: busy, errTxt: errTxt, nameOf: nameOf, iniOf: iniOf, colOf: colOf, RL: RL, GR: GR, CATL: CATL, MC: MC, refresh: refresh, loadAll: loadAll, build: build, signOut: signOut, show: show, closeAct: closeAct, device: device, mkMap: mkMap, deacc: deacc, V: V };
+  window.APP = { viewAs: viewAs, sb: sb, S: S, M: M, $: $, $$: $$, esc: esc, fT: fT, fP: fP, fr: fr, nf: nf, kmTxt: kmTxt, dateTxt: dateTxt, sec: sec, parseTime: parseTime, ivOf: ivOf, toast: toast, medal: medal, ico: ico, rbadge: rbadge, empty: empty, busy: busy, errTxt: errTxt, nameOf: nameOf, iniOf: iniOf, colOf: colOf, RL: RL, GR: GR, CATL: CATL, MC: MC, refresh: refresh, loadAll: loadAll, build: build, signOut: signOut, show: show, closeAct: closeAct, device: device, mkMap: mkMap, deacc: deacc, V: V };
   sb.from('parametres').select('cle, valeur').then(function (r) {
     (r.data || []).forEach(function (x) { if (x.cle === 'inscription_sans_code') PUB.codeObl = x.valeur === false; if (x.cle === 'nom_groupe' && x.valeur) setGroupName(x.valeur); });
     if (!$('#auth').hidden && $('#abody [data-form="signup"]')) authTab('signup');
   });
   route({}).catch(function (e) { $('#auth').hidden = false; authTab('login'); toast(errTxt(e)); });
   sb.auth.onAuthStateChange(function (ev, session) {
-    if (ev === 'SIGNED_OUT' && S.user) { S.user = null; if (window.ADMIN) window.ADMIN.close(); closeAct(); $('#auth').hidden = false; authTab('login'); return; }
+    if (ev === 'SIGNED_OUT' && S.user) { if (VIEW) { var vb = $('#vab'); if (vb) vb.remove(); VIEW = null; } S.user = null; if (window.ADMIN) window.ADMIN.close(); closeAct(); $('#auth').hidden = false; authTab('login'); return; }
     /* un autre compte s'est connecté dans un autre onglet du même navigateur : on recharge pour ne jamais agir avec le mauvais compte */
-    if (S.user && session && session.user && session.user.id !== S.user.id) { location.reload(); }
+    var realId = VIEW ? VIEW.user.id : (S.user && S.user.id);
+    if (realId && session && session.user && session.user.id !== realId) { location.reload(); }
   });
 })();

@@ -226,7 +226,7 @@
     var free = {}; S.res.forEach(function (r) { if (!r.coureur_id) free[r.nom_coureur] = (free[r.nom_coureur] || 0) + 1; }); var fk = Object.keys(free).sort(function (a, b) { return a.localeCompare(b, 'fr'); });
     var guess = fk.filter(function (n) { return A.deacc(n).toLowerCase() === A.deacc(u.n).toLowerCase(); })[0];
     $('#cdr').innerHTML = '<div class="cdrh"><button type="button" class="cx2" id="cdx" aria-label="Fermer">' + ico('x') + '</button><span class="cdav" style="--c:' + u.col + '">' + u.ini + '</span><h3>' + esc(u.n) + '</h3><p>' + rbadge(u.role) + ' ' + RL[u.role].n + ' · ' + ST[u.st][0] + '</p></div>' +
-      '<div class="cdrb"><p class="lb">Informations</p>' + [['Identifiant', u.p.identifiant], ['Prénom et nom', ((u.p.prenom || '') + ' ' + (u.p.nom || '')).trim() || '—'], ['Membre depuis', DJ(u.p.cree_le)], ['Dernière connexion', DT(u.last)], ['Appareil', u.dev || '—'], ['Consentement données', 'Donné à l\'inscription ✓']].map(function (x) { return '<div class="ir"><small>' + x[0] + '</small><b>' + esc(x[1]) + '</b></div>'; }).join('') +
+      '<div class="cdrb">' + (u.st === 'actif' ? '<button type="button" class="cta tl cview" data-viewas="' + u.id + '">' + ico('site') + 'Voir le site comme ' + esc(u.p.prenom || u.p.identifiant) + '</button><p class="xnote" style="margin-top:4px">Sa page d\'accueil, son « Mon espace », ses temps (même ceux en attente) : exactement sa vue, en lecture seule.</p>' : '<p class="xnote">' + (u.st === 'attente' ? 'En attente : il ne voit que l\'écran « Ton compte attend la validation ».' : 'Bloqué : il ne peut plus se connecter.') + '</p>') + '<p class="lb">Informations</p>' + [['Identifiant', u.p.identifiant], ['Prénom et nom', ((u.p.prenom || '') + ' ' + (u.p.nom || '')).trim() || '—'], ['Membre depuis', DJ(u.p.cree_le)], ['Dernière connexion', DT(u.last)], ['Appareil', u.dev || '—'], ['Consentement données', 'Donné à l\'inscription ✓']].map(function (x) { return '<div class="ir"><small>' + x[0] + '</small><b>' + esc(x[1]) + '</b></div>'; }).join('') +
       '<label class="tg2"><span>Compte de test <em>caché des classements</em></span><input type="checkbox" data-ctest="' + u.id + '"' + (u.test ? ' checked' : '') + '><i></i></label>' +
       '<p class="lb">Ses courses</p><div class="cpn"><div><b>' + u.c + '</b><small>course' + (u.c > 1 ? 's' : '') + '</small></div><div><b>' + nf(u.km) + '</b><small>km</small></div><div><b>' + nf(u.dp) + '</b><small>m de D+</small></div></div>' +
       (u.role === 'coureur' ? memberResults(u) : '<p class="lb">Ses résultats</p><p class="xnote" style="margin-top:0">Profil Visiteur : il ne court pas avec le groupe, donc pas de temps. Passe-le en Coureur (ci-dessous) pour saisir ses résultats.</p>') +
@@ -263,6 +263,7 @@
     if ((x = t.closest('[data-ngo]'))) { var g = x.dataset.ngo; if (g.indexOf('u:') === 0) { cgo('users'); openDrawer(g.slice(2)); } else cgo(g); return; }
     if ((x = t.closest('[data-ufgo]'))) { UF = x.dataset.ufgo; cgo('users'); return; }
     if ((x = t.closest('[data-uf]'))) { UF = x.dataset.uf; cgo('users', true); return; }
+    if ((x = t.closest('[data-viewas]'))) { A.viewAs(x.dataset.viewas); return; }
     if ((x = t.closest('[data-u]'))) { delAsk = null; openDrawer(x.dataset.u); return; }
     if (t.closest('#cdx')) { closeDrawer(); return; }
     if (t.closest('#cburg')) { $('#con').classList.toggle('nav'); return; }
@@ -394,5 +395,5 @@
   $('#csq').addEventListener('input', function () { CDQ = this.value.trim(); if (CUR !== 'users') cgo('users'); else cgo('users', true); var i = $('#csq'); i.focus(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#con').hidden) { if (!$('#cdr').hidden) closeDrawer(); else $('#con').classList.remove('nav'); } });
 
-  window.ADMIN = { open: openConsole, close: closeConsole, render: render };
+  window.ADMIN = { open: openConsole, close: closeConsole, render: render, drawer: openDrawer };
 })();

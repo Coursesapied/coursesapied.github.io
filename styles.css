@@ -788,3 +788,10 @@ body.incon .apb{bottom:16px;z-index:400}
 /* Profils Coureur / Visiteur */
 .rbg.coureur{background:rgba(255,61,129,.2);color:#FF8DB4}.rbg.visiteur{background:rgba(255,154,61,.2);color:#FFB877}
 .lockc.vis>.ic{color:var(--or)}
+/* Vue d'un membre (admin) */
+.vab{border-color:rgba(46,230,200,.55)}.vab>b{color:#2EE6C8}
+.cview{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px}.cview .ic{width:18px;height:18px}
+body.incon .vab{display:none}
+/* les bandeaux s'effacent quand la feuille « Mon compte » est ouverte, et ne se superposent pas */
+body:has(#sheet:not([hidden])) .apb{display:none}
+body:has(#vab) .apb:not(.vab){display:none}
